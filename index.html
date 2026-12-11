@@ -6,7 +6,11 @@
   <link rel="icon" href="data:,">
   <title>Civic Pulse AI · Municipal Operations Intelligence</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script defer src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js" crossorigin=""></script>
   <script type="module" src="board.js"></script>
+  <script type="module" src="live-map.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -23,14 +27,42 @@
         </div>
       </div>
       <nav class="side-nav" aria-label="Dashboard sections">
-        <a href="#overview">Overview</a>
-        <a href="#shift-report">Shift Report</a>
-        <a href="#investigation">AI Investigation</a>
-        <a href="#simulator">Decision Simulator</a>
-        <a href="#priority">Priority Queue</a>
-        <a href="#analytics">Borough &amp; Trend</a>
-        <a href="#reliability">Data Reliability</a>
-        <a href="#records">Request Log</a>
+        <a href="#overview" class="is-active" aria-current="location">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Overview</span>
+        </a>
+        <a href="#shift-report">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <span>Shift Report</span>
+        </a>
+        <a href="#investigation">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>AI Investigation</span>
+        </a>
+        <a href="#simulator">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          <span>Decision Simulator</span>
+        </a>
+        <a href="#priority">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>Priority Queue</span>
+        </a>
+        <a href="#borough-pulse">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+          <span>NYC Live Map</span>
+        </a>
+        <a href="#analytics">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span>Borough &amp; Trend</span>
+        </a>
+        <a href="#reliability">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Data Reliability</span>
+        </a>
+        <a href="#records">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          <span>Request Log</span>
+        </a>
       </nav>
       <div class="side-footer">
         <span class="side-meta">Local browser analysis · No external API</span>
@@ -229,6 +261,33 @@
           </div>
         </section>
 
+        <section id="borough-pulse" class="panel pulse-panel" aria-label="Live-connected NYC 311 geographic intelligence map">
+          <div class="panel-header">
+            <div>
+              <p class="eyebrow">CIVIC PULSE GEO-INTELLIGENCE</p>
+              <h2>Borough Pulse &amp; Evidence Map</h2>
+              <p class="panel-sub">Live-connected NYC 311 data · updated daily at source · separate from bundled historical data</p>
+            </div>
+            <div class="live-head-actions"><span id="live-updated" class="count-chip">Loading live data</span><button id="live-refresh" type="button">Refresh data</button></div>
+          </div>
+          <div class="pulse-layout">
+            <div class="pulse-map-column">
+              <div class="segmented pulse-modes" role="group" aria-label="Live map mode">
+                <button type="button" data-live-mode="density" aria-pressed="true">Request Density</button>
+                <button type="button" data-live-mode="borough" aria-pressed="false">Borough Comparison</button>
+                <button type="button" data-live-mode="unresolved" aria-pressed="false">Unresolved</button>
+                <button type="button" data-live-mode="category" aria-pressed="false">Complaint Categories</button>
+              </div>
+              <div class="live-controls"><label>Date range<select id="live-range"><option value="7d">Last 7 days</option><option value="30d" selected>Last 30 days</option></select></label><label id="live-category-wrap" hidden>Complaint type<select id="live-category"><option value="">All complaint types</option></select></label></div>
+              <p id="live-map-status" class="live-status" role="status">Loading live-connected NYC 311 data...</p>
+              <div id="live-map" class="live-map" aria-label="Geographic map of recent NYC 311 requests"></div>
+              <p class="pulse-scope">Public request coordinates where available · location precision reflects source geocoding. Some records have no valid coordinates. NYC Open Data is updated daily.</p>
+              <p id="live-legend" class="pulse-attention"></p>
+            </div>
+            <aside id="live-detail" class="pulse-detail" aria-live="polite"><h3>Borough intelligence</h3><p>Select a borough boundary to inspect live aggregates.</p></aside>
+          </div>
+        </section>
+
         <section id="analytics" class="charts" aria-label="Visual analytics">
           <section class="panel">
             <div class="panel-header">
@@ -337,5 +396,35 @@
       <ul id="dialog-flags-list" class="reliability-list"></ul>
     </div>
   </dialog>
+  <script type="module">
+    const navLinks = [...document.querySelectorAll('.side-nav a[href^="#"]')];
+    const setActiveLink = hash => {
+      if (!hash) return;
+      for (const link of navLinks) {
+        const match = link.getAttribute("href") === hash;
+        link.classList.toggle("is-active", match);
+        if (match) link.setAttribute("aria-current", "location");
+        else link.removeAttribute("aria-current");
+      }
+    };
+    navLinks.forEach(link => {
+      link.addEventListener("click", () => {
+        setActiveLink(link.getAttribute("href"));
+        link.scrollIntoView({block: "nearest", inline: "center", behavior: "smooth"});
+      });
+    });
+    if ("IntersectionObserver" in window) {
+      const sections = navLinks
+        .map(link => document.querySelector(link.getAttribute("href")))
+        .filter(Boolean);
+      const observer = new IntersectionObserver(entries => {
+        const visible = entries
+          .filter(entry => entry.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (visible?.target?.id) setActiveLink("#" + visible.target.id);
+      }, {rootMargin: "-18% 0px -62% 0px", threshold: [0.05, 0.25]});
+      sections.forEach(section => observer.observe(section));
+    }
+  </script>
 </body>
 </html>

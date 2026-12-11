@@ -5,6 +5,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {requestGeminiInvestigation, requestGeminiShiftAnalysis} from "./gemini.js";
 import {createReportStore} from "./store.js";
+import {getNyc311Data, getNycBoroughBoundaries} from "./live311.js";
 
 const DEFAULT_HOST = "127.0.0.1";
 const DEFAULT_PORT = 3000;
@@ -188,6 +189,32 @@ export function createAppServer(options = {}) {
           ...(dbStatus.error ? {error: dbStatus.error} : {}),
         },
       });
+      return;
+    }
+
+    if (url.pathname === "/api/nyc311" && method === "GET") {
+      try {
+        const data = await getNyc311Data({
+          range: url.searchParams.get("range"),
+          category: url.searchParams.get("category"),
+          from: url.searchParams.get("from"),
+          to: url.searchParams.get("to"),
+          refresh: url.searchParams.get("refresh") === "1",
+        });
+        sendJson(res, 200, data);
+      } catch (error) {
+        sendJson(res, error?.statusCode || 502, {ok:false, error:error instanceof Error ? error.message : "NYC Open Data request failed."});
+      }
+      return;
+    }
+
+    if (url.pathname === "/api/nyc311/boundaries" && method === "GET") {
+      try {
+        const data = await getNycBoroughBoundaries({refresh:url.searchParams.get("refresh") === "1"});
+        sendJson(res, 200, data);
+      } catch (error) {
+        sendJson(res, error?.statusCode || 502, {ok:false, error:error instanceof Error ? error.message : "NYC borough boundaries are unavailable."});
+      }
       return;
     }
 

@@ -60,7 +60,6 @@ const INVESTIGATION_STARTERS = [
 ];
 const sortButtons = [...document.querySelectorAll("[data-sort]")];
 const boroughMetricButtons = [...document.querySelectorAll("[data-borough-metric]")];
-
 const ANOMALY_FILTERS = {
   closedWhileOpen: {
     label: "Non-Closed rows with populated Closed Date",
@@ -558,6 +557,7 @@ function showBoroughComparison(stats) {
       newView();
     },
   });
+
 
   if (warningEl) {
     warningEl.hidden = !smallSamples.length;
