@@ -1,0 +1,10 @@
+{
+  "name": "civic-pulse-ai",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Civic Pulse AI - Municipal Operations Intelligence (NYC 311)",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

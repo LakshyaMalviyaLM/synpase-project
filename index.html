@@ -24,6 +24,9 @@
       </div>
       <nav class="side-nav" aria-label="Dashboard sections">
         <a href="#overview">Overview</a>
+        <a href="#shift-report">Shift Report</a>
+        <a href="#investigation">AI Investigation</a>
+        <a href="#simulator">Decision Simulator</a>
         <a href="#priority">Priority Queue</a>
         <a href="#analytics">Borough &amp; Trend</a>
         <a href="#reliability">Data Reliability</a>
@@ -61,6 +64,10 @@
             <label>Problem<select id="problem"></select></label>
             <button type="reset">Clear filters</button>
           </form>
+          <div id="active-evidence" class="evidence-bar" hidden>
+            <span id="evidence-text"></span>
+            <button id="evidence-clear" type="button">Clear evidence filter</button>
+          </div>
           <p id="status" role="status">Loading the request sample…</p>
         </section>
 
@@ -99,6 +106,109 @@
           </article>
         </section>
 
+        <section id="shift-report" class="panel report-panel" aria-label="Evidence-linked AI shift report">
+          <div class="panel-header">
+            <div>
+              <h2>Evidence-linked AI shift report</h2>
+              <p class="panel-sub">Deterministic local briefing · Optional server-side Gemini explanation, SQLite history &amp; PDF export</p>
+            </div>
+            <div class="report-actions">
+              <span id="report-scope-chip" class="count-chip"></span>
+              <button id="report-ai-btn" type="button">Explain with Gemini</button>
+              <button id="report-save" type="button">Save report</button>
+              <button id="report-export-pdf" type="button">Export PDF</button>
+              <button id="report-copy" type="button">Copy brief</button>
+            </div>
+          </div>
+          <ul id="shift-report-list" class="report-list"></ul>
+          <p id="report-caveat-note" class="report-footnote">Preparing shift report…</p>
+
+          <div id="ai-brief-box" class="ai-box" aria-label="Gemini AI explanation and recommendations">
+            <div class="ai-box-head">
+              <h3>Gemini AI explanation &amp; recommendations</h3>
+              <span id="ai-status-badge" class="count-chip">Checking backend…</span>
+            </div>
+            <p id="ai-status" class="ai-status-line" role="status">Checking backend capabilities…</p>
+            <div id="ai-content" class="ai-content" hidden>
+              <p id="ai-overview" class="ai-overview"></p>
+              <ul id="ai-explanations" class="ai-sublist"></ul>
+              <ul id="ai-recommendations" class="ai-rec-list"></ul>
+              <p id="ai-disclaimer" class="report-footnote"></p>
+            </div>
+          </div>
+
+          <div id="report-history" class="history-box" aria-label="Saved report history">
+            <div class="ai-box-head">
+              <h3>Report history</h3>
+              <button id="history-refresh" type="button">Refresh history</button>
+            </div>
+            <p id="history-status" class="ai-status-line" role="status">Checking report database…</p>
+            <ul id="report-history-list" class="history-list"></ul>
+            <div id="reopened-report-box" class="reopened-box" hidden>
+              <div class="ai-box-head">
+                <div>
+                  <h4 id="reopened-title">Saved report</h4>
+                  <p id="reopened-meta" class="panel-sub"></p>
+                </div>
+                <div class="report-actions">
+                  <button id="reopened-pdf" type="button">Export saved PDF</button>
+                  <button id="reopened-close" type="button">Close</button>
+                </div>
+              </div>
+              <ul id="reopened-findings" class="report-list"></ul>
+              <ul id="reopened-recommendations" class="ai-rec-list"></ul>
+              <ul id="reopened-limits" class="reliability-list"></ul>
+            </div>
+          </div>
+        </section>
+
+        <section id="investigation" class="panel investigation-panel" aria-label="AI Investigation Agent">
+          <div class="panel-header">
+            <div>
+              <h2>AI Investigation Agent</h2>
+              <p class="panel-sub">Ask questions about the active filtered dataset · Grounded strictly in verified metrics and complaint IDs</p>
+            </div>
+            <div class="report-actions">
+              <span id="investigation-scope-chip" class="count-chip"></span>
+              <button id="investigation-clear" type="button">Clear conversation</button>
+            </div>
+          </div>
+          <p id="investigation-status" class="ai-status-line" role="status">Ready to investigate the active dataset view.</p>
+          <div id="investigation-starters" class="starter-chips" aria-label="Suggested investigation questions"></div>
+          <div id="investigation-thread" class="chat-thread" aria-live="polite" aria-label="Investigation conversation"></div>
+          <form id="investigation-form" class="chat-form">
+            <input id="investigation-input" type="text" maxlength="500" autocomplete="off" placeholder="Ask about unresolved requests, agency backlogs, boroughs, closure times, anomalies, or limitations…" aria-label="Investigation question">
+            <button id="investigation-send" type="submit">Ask agent</button>
+          </form>
+        </section>
+
+        <section id="simulator" class="panel simulator-panel" aria-label="What-if Decision Simulator">
+          <div class="panel-header">
+            <div>
+              <h2>What-if Decision Simulator</h2>
+              <p class="panel-sub">Compare three hypothetical review-selection strategies on non-Closed requests · Not a resolution forecast or SLA estimate</p>
+            </div>
+            <span id="sim-scope-chip" class="count-chip"></span>
+          </div>
+          <p id="sim-disclaimer" class="sim-disclaimer">Hypothetical selection scenarios only: Closed requests are excluded and missing Created Dates never receive fabricated ages. Observed counts reflect the active filtered view and snapshot timestamp.</p>
+          <form id="sim-form" class="sim-controls" aria-label="Simulation strategy controls">
+            <label>Oldest First (N)<input id="sim-oldest-n" type="number" min="1" max="500" step="1" value="20"></label>
+            <label>Age Threshold (days)<input id="sim-threshold-days" type="number" min="0" max="3650" step="1" value="7"></label>
+            <label>Largest Agency Limit (N)<input id="sim-agency-n" type="number" min="1" max="500" step="1" value="20"></label>
+            <div class="sim-actions">
+              <button id="sim-compare" type="submit">Compare Strategies</button>
+              <button id="sim-reset" type="button">Reset</button>
+            </div>
+            <label class="sim-check"><input id="sim-include-report" type="checkbox"> Include simulation summary in Shift brief &amp; PDF export</label>
+          </form>
+          <p id="sim-summary" class="sim-summary"></p>
+          <div id="sim-panels" class="sim-grid" aria-live="polite"></div>
+          <div class="sim-limits-box">
+            <h3>Simulation assumptions &amp; limitations</h3>
+            <ul id="sim-assumptions" class="reliability-list"></ul>
+          </div>
+        </section>
+
         <section id="priority" class="panel priority-panel" aria-label="Priority unresolved queue">
           <div class="panel-header">
             <div>
@@ -123,12 +233,18 @@
           <section class="panel">
             <div class="panel-header">
               <div>
-                <h2>Requests by borough</h2>
-                <p class="panel-sub">Zero-based request count (not population-normalized)</p>
+                <h2>Fair borough comparison</h2>
+                <p id="borough-subtitle" class="panel-sub">Raw extract volume (not population-normalized)</p>
               </div>
-              <span class="legend-chip"><i class="swatch swatch-teal" aria-hidden="true"></i>Volume</span>
+              <span id="borough-legend" class="legend-chip"><i class="swatch swatch-teal" aria-hidden="true"></i><span id="borough-legend-text">Total requests</span></span>
+            </div>
+            <div class="segmented" role="group" aria-label="Borough comparison metric">
+              <button type="button" data-borough-metric="volume" aria-pressed="true">Request Volume</button>
+              <button type="button" data-borough-metric="unresolved" aria-pressed="false">Unresolved Rate (%)</button>
+              <button type="button" data-borough-metric="median" aria-pressed="false">Median Close Time (h)</button>
             </div>
             <div id="borough-chart"></div>
+            <p id="borough-warning" class="borough-warning" hidden></p>
           </section>
           <section class="panel">
             <div class="panel-header">
@@ -165,9 +281,7 @@
             <div class="reliability-card">
               <h3>Comparison limitations</h3>
               <ul id="reliability-limits" class="reliability-list">
-                <li>Early-slice extracts cover only the first hours of each selected day, not full 24-hour citywide volume.</li>
-                <li>Borough counts and unresolved totals are raw volumes without population or geographic area normalization.</li>
-                <li>Review-priority bands reflect elapsed age from the export snapshot only, not official urgency or shared locations.</li>
+                <li>Evaluating dataset coverage and comparison limitations…</li>
               </ul>
             </div>
           </div>
@@ -209,5 +323,19 @@
       </main>
     </div>
   </div>
+  <dialog id="record-dialog" class="evidence-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="dialog-title">Request evidence</h2>
+        <p id="dialog-sub" class="panel-sub"></p>
+      </div>
+      <button id="dialog-close" type="button" aria-label="Close record inspector">Close</button>
+    </div>
+    <dl id="dialog-fields" class="dialog-grid"></dl>
+    <div class="dialog-flags">
+      <h3>Data quality &amp; timing evidence</h3>
+      <ul id="dialog-flags-list" class="reliability-list"></ul>
+    </div>
+  </dialog>
 </body>
 </html>
