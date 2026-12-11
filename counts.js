@@ -300,3 +300,119 @@ export function sampleWindow(rows) {
     },
   };
 }
+
+export const PRIORITY_BANDS = ["Critical", "High", "Medium", "Recent", "Unknown"];
+
+export function priorityBand(ageHours) {
+  if (!Number.isFinite(ageHours) || ageHours < 0) {
+    return {key: "Unknown", label: "Unknown age", rule: "missing or invalid Created Date"};
+  }
+  const days = ageHours / 24;
+  if (days >= 30) return {key: "Critical", label: "Critical", rule: "30+ days open"};
+  if (days >= 7) return {key: "High", label: "High", rule: "7 to <30 days open"};
+  if (days >= 1) return {key: "Medium", label: "Medium", rule: "1 to <7 days open"};
+  return {key: "Recent", label: "Recent", rule: "<1 day open"};
+}
+
+function formatAgeLabel(ageHours) {
+  if (!Number.isFinite(ageHours) || ageHours < 0) return "Unknown";
+  if (ageHours >= 24) return (ageHours / 24).toFixed(1) + " d";
+  return ageHours.toFixed(1) + " h";
+}
+
+function compareQueueIds(leftId, rightId) {
+  const a = String(leftId ?? "").trim();
+  const b = String(rightId ?? "").trim();
+  if (/^\d+$/.test(a) && /^\d+$/.test(b)) {
+    const diff = BigInt(a) - BigInt(b);
+    if (diff !== 0n) return diff < 0n ? -1 : 1;
+  }
+  return a.localeCompare(b);
+}
+
+export function priorityQueue(rows, options = {}) {
+  const agencyBacklog = byAgencyBacklog(rows);
+  const bandCounts = Object.fromEntries(PRIORITY_BANDS.map(band => [band, 0]));
+  if (!agencyBacklog.length) {
+    return {totalUnresolved: 0, bandCounts, agencies: [], items: []};
+  }
+
+  const totalUnresolved = agencyBacklog.reduce((sum, entry) => sum + entry.count, 0);
+  const problemCounts = new Map();
+  for (const group of agencyBacklog) {
+    for (const row of group.records) {
+      const problem = (row.problem || "").trim() || "Unspecified";
+      problemCounts.set(problem, (problemCounts.get(problem) || 0) + 1);
+    }
+  }
+
+  const allItems = [];
+  for (const group of agencyBacklog) {
+    for (const row of group.records) {
+      const ageHours = Number.isFinite(row.ageHours) && row.ageHours >= 0 ? row.ageHours : null;
+      const bandInfo = priorityBand(ageHours);
+      bandCounts[bandInfo.key]++;
+
+      const problem = (row.problem || "").trim() || "Unspecified";
+      const borough = (row.borough || "").trim().toUpperCase() || "UNSPECIFIED";
+      const status = (row.status || "").trim() || "Unresolved";
+      const problemCount = problemCounts.get(problem) || 1;
+      const ageText = formatAgeLabel(ageHours);
+      const ageClause = ageHours !== null
+        ? "Open " + ageText + " (" + bandInfo.key + ": " + bandInfo.rule + ")"
+        : "Age unavailable (" + bandInfo.rule + ")";
+      const agencyClause = group.agency + " holds " + group.count + "/" + totalUnresolved +
+        " unresolved (" + group.backlogShare.toFixed(1) + "%)";
+      const problemClause = problem + " (" + problemCount + " open in view)";
+      const qualityClause = row.hasClosedWhileOpen
+        ? ' · Note: Closed Date populated while status is "' + status + '"'
+        : "";
+
+      allItems.push({
+        record: row,
+        id: row.id || "—",
+        agency: group.agency,
+        problem,
+        borough,
+        created: row.created || "—",
+        status,
+        ageHours,
+        ageDays: ageHours !== null ? ageHours / 24 : null,
+        ageText,
+        band: bandInfo.key,
+        bandLabel: bandInfo.label,
+        bandRule: bandInfo.rule,
+        agencyCount: group.count,
+        agencyShare: group.backlogShare,
+        problemCount,
+        reason: ageClause + " · " + agencyClause + " · " + problemClause + qualityClause,
+      });
+    }
+  }
+
+  allItems.sort((a, b) => {
+    const aValid = a.ageHours !== null ? 1 : 0;
+    const bValid = b.ageHours !== null ? 1 : 0;
+    if (bValid !== aValid) return bValid - aValid;
+    if (a.ageHours !== null && b.ageHours !== null && b.ageHours !== a.ageHours) {
+      return b.ageHours - a.ageHours;
+    }
+    if (b.agencyCount !== a.agencyCount) return b.agencyCount - a.agencyCount;
+    if (b.problemCount !== a.problemCount) return b.problemCount - a.problemCount;
+    return compareQueueIds(a.id, b.id);
+  });
+
+  const agencyFilter = (options.agency || "").trim();
+  const bandFilter = (options.band || "").trim();
+  const items = allItems.filter(item =>
+    (!agencyFilter || item.agency === agencyFilter) &&
+    (!bandFilter || item.band === bandFilter)
+  );
+
+  return {
+    totalUnresolved,
+    bandCounts,
+    agencies: agencyBacklog.map(({agency, count}) => ({agency, count})),
+    items,
+  };
+}

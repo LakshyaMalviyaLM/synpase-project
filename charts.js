@@ -64,7 +64,7 @@ export function boroughChart(target, entries) {
     const width = max > 0 ? available * Math.max(0, count) / max : 0;
     const label = name.toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase());
     const displayLabel = label.length > 15 ? label.slice(0, 14) + "…" : label;
-    const bar = svgNode("rect", {x: left, y, width, height: 20, rx: 2, class: "borough-bar"});
+    const bar = svgNode("rect", {x: left, y, width, height: 20, rx: 3, class: "borough-bar"});
     bar.append(svgNode("title", {}, label + ": " + countLabel(count)));
     chart.append(
       svgNode("text", {x: left - 10, y: y + 14, "text-anchor": "end", class: "axis"}, displayLabel),
@@ -117,10 +117,15 @@ export function dayChart(target, entries) {
     const barWidth = Math.min(step * .72, 46);
     const height = max > 0 ? (floor - top) * Math.max(0, count) / max : 0;
     const bar = svgNode("rect", {
-      x: x - barWidth / 2, y: floor - height, width: barWidth, height, rx: 2, class: "day-bar",
+      x: x - barWidth / 2, y: floor - height, width: barWidth, height, rx: 3, class: "day-bar",
     });
     bar.append(svgNode("title", {}, day + ": " + countLabel(count)));
     chart.append(bar);
+    if (shown.length <= 12 && count > 0) {
+      chart.append(svgNode("text", {
+        x, y: Math.max(11, floor - height - 5), "text-anchor": "middle", class: "bar-value",
+      }, countLabel(count)));
+    }
     if (index % Math.ceil(shown.length / 7) === 0) {
       chart.append(svgNode("text", {x, y: floor + 20, "text-anchor": "middle", class: "axis"},
         day.slice(5).replace("-", "/")));

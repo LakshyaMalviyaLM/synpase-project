@@ -4,66 +4,210 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:,">
-  <title>City 311 Dashboard</title>
+  <title>Civic Pulse AI · Municipal Operations Intelligence</title>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="board.js"></script>
 </head>
 <body>
-  <header class="masthead">
-    <div class="wrap header-row">
-      <div>
-        <h1>City 311 Dashboard</h1>
-        <p id="source-name">NYC service requests</p>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12h4l3-7 4 14 3-7h4"/>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-name">Civic Pulse AI</span>
+          <span class="brand-sub">Municipal Operations</span>
+        </div>
       </div>
-      <label for="upload" class="file-button">
-        Open CSV
-        <input id="upload" type="file" accept=".csv,text/csv">
-      </label>
-    </div>
-  </header>
-  <main class="wrap">
-    <form id="filters" aria-label="Request filters">
-      <label>Borough<select id="borough"></select></label>
-      <label>Problem<select id="problem"></select></label>
-      <button type="reset">Clear filters</button>
-    </form>
-    <p id="status" role="status">Loading the request sample…</p>
-    <section class="totals" aria-label="Request figures">
-      <article><span>Matching requests</span><strong id="count">—</strong></article>
-      <article><span>Average time to close</span><strong id="elapsed">—</strong></article>
-    </section>
-    <div class="charts">
-      <section class="panel">
-        <h2>Requests by borough</h2>
-        <div id="borough-chart"></div>
-      </section>
-      <section class="panel">
-        <h2>Requests by day</h2>
-        <div id="day-chart"></div>
-      </section>
-    </div>
-    <section class="panel request-panel">
-      <div class="table-heading">
-        <h2>Request log</h2>
-        <span id="page-label"></span>
-      </div>
-      <div class="table-scroll" tabindex="0" aria-label="Request log table">
-        <table>
-          <thead><tr>
-            <th scope="col">Request</th><th scope="col" aria-sort="descending"><button type="button" data-sort="createdStamp">Created</button></th>
-            <th scope="col">Problem</th><th scope="col">Borough</th>
-            <th scope="col">Agency</th><th scope="col"><button type="button" data-sort="status">Status</button></th>
-            <th scope="col"><button type="button" data-sort="elapsed">Close time</button></th>
-          </tr></thead>
-          <tbody id="requests"></tbody>
-        </table>
-      </div>
-      <nav class="pager" aria-label="Request pages">
-        <button id="prev" type="button">Previous</button>
-        <button id="next" type="button">Next</button>
+      <nav class="side-nav" aria-label="Dashboard sections">
+        <a href="#overview">Overview</a>
+        <a href="#priority">Priority Queue</a>
+        <a href="#analytics">Borough &amp; Trend</a>
+        <a href="#reliability">Data Reliability</a>
+        <a href="#records">Request Log</a>
       </nav>
-    </section>
-    <footer><a href="DATA_SOURCE.md">Data source</a></footer>
-  </main>
+      <div class="side-footer">
+        <span class="side-meta">Local browser analysis · No external API</span>
+        <a href="DATA_SOURCE.md">NYC Open Data provenance</a>
+      </div>
+    </aside>
+
+    <div class="app-main">
+      <header class="topbar">
+        <div class="topbar-inner">
+          <div class="topbar-title">
+            <h1>Civic Pulse AI <span class="topbar-tag">Municipal Operations Intelligence</span></h1>
+            <p id="source-name" class="source-pill">NYC service requests</p>
+          </div>
+          <label for="upload" class="file-button">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span>Open CSV</span>
+            <input id="upload" type="file" accept=".csv,text/csv">
+          </label>
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="toolbar-panel" aria-label="View filters">
+          <form id="filters" aria-label="Request filters">
+            <label>Borough<select id="borough"></select></label>
+            <label>Problem<select id="problem"></select></label>
+            <button type="reset">Clear filters</button>
+          </form>
+          <p id="status" role="status">Loading the request sample…</p>
+        </section>
+
+        <section id="overview" class="totals" aria-label="Request overview metrics">
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span>Matching requests</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            </div>
+            <strong id="count">—</strong>
+            <small id="count-note" class="kpi-note">Active filtered view</small>
+          </article>
+          <article class="kpi-card kpi-warn">
+            <div class="kpi-head">
+              <span>Unresolved requests</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><circle cx="12" cy="16" r=".5" fill="currentColor"/></svg>
+            </div>
+            <strong id="unresolved-count">—</strong>
+            <small id="unresolved-note" class="kpi-note">Non-Closed status</small>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span>Average time to close</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+            </div>
+            <strong id="elapsed">—</strong>
+            <small id="elapsed-note" class="kpi-note">Valid Closed requests only</small>
+          </article>
+          <article class="kpi-card">
+            <div class="kpi-head">
+              <span>Median closure time</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="4" y1="12" x2="20" y2="12"/><polyline points="8 8 12 4 16 8"/><polyline points="8 16 12 20 16 16"/></svg>
+            </div>
+            <strong id="median-elapsed">—</strong>
+            <small id="median-note" class="kpi-note">Typical Closed turnaround</small>
+          </article>
+        </section>
+
+        <section id="priority" class="panel priority-panel" aria-label="Priority unresolved queue">
+          <div class="panel-header">
+            <div>
+              <h2>Priority unresolved queue</h2>
+              <p id="queue-note" class="panel-sub">Review-priority bands only (not official municipal urgency or safety ratings). Ages are measured from the dataset's deterministic snapshot timestamp.</p>
+            </div>
+            <span id="queue-label" class="count-chip"></span>
+          </div>
+          <div id="queue-bands" class="queue-bands" aria-label="Unresolved counts by priority band"></div>
+          <div class="queue-controls">
+            <label>Agency<select id="queue-agency"></select></label>
+            <label>Priority band<select id="queue-band"></select></label>
+            <button id="queue-reset" type="button">All unresolved</button>
+          </div>
+          <ul id="priority-queue" class="queue-list"></ul>
+          <div class="queue-actions">
+            <button id="queue-more" type="button" hidden></button>
+          </div>
+        </section>
+
+        <section id="analytics" class="charts" aria-label="Visual analytics">
+          <section class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Requests by borough</h2>
+                <p class="panel-sub">Zero-based request count (not population-normalized)</p>
+              </div>
+              <span class="legend-chip"><i class="swatch swatch-teal" aria-hidden="true"></i>Volume</span>
+            </div>
+            <div id="borough-chart"></div>
+          </section>
+          <section class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Requests by day</h2>
+                <p class="panel-sub">Grouped by US MM/DD/YYYY Created Date</p>
+              </div>
+              <span class="legend-chip"><i class="swatch swatch-blue" aria-hidden="true"></i>Daily slice</span>
+            </div>
+            <div id="day-chart"></div>
+          </section>
+        </section>
+
+        <section id="reliability" class="panel reliability-panel" aria-label="Data Reliability">
+          <div class="panel-header">
+            <div class="reliability-title">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <div>
+                <h2>Data reliability &amp; scope limits</h2>
+                <p id="reliability-summary" class="panel-sub">Inspecting dataset coverage and anomalies…</p>
+              </div>
+            </div>
+            <span id="snapshot-chip" class="count-chip"></span>
+          </div>
+          <div class="reliability-grid">
+            <div class="reliability-card">
+              <h3>Sample coverage windows</h3>
+              <ul id="reliability-windows" class="reliability-list"></ul>
+            </div>
+            <div class="reliability-card">
+              <h3>Missing &amp; anomalous records</h3>
+              <ul id="reliability-anomalies" class="reliability-list"></ul>
+            </div>
+            <div class="reliability-card">
+              <h3>Comparison limitations</h3>
+              <ul id="reliability-limits" class="reliability-list">
+                <li>Early-slice extracts cover only the first hours of each selected day, not full 24-hour citywide volume.</li>
+                <li>Borough counts and unresolved totals are raw volumes without population or geographic area normalization.</li>
+                <li>Review-priority bands reflect elapsed age from the export snapshot only, not official urgency or shared locations.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section id="records" class="panel request-panel" aria-label="Request log">
+          <div class="table-heading">
+            <div>
+              <h2>Request log</h2>
+              <p class="panel-sub">Click column headers to sort · Inspect individual records</p>
+            </div>
+            <span id="page-label" class="count-chip"></span>
+          </div>
+          <div id="locate-banner" class="locate-banner" hidden>
+            <span id="locate-text"></span>
+            <button id="locate-clear" type="button">Clear highlight</button>
+          </div>
+          <div class="table-scroll" tabindex="0" aria-label="Request log table">
+            <table>
+              <thead><tr>
+                <th scope="col">Request</th><th scope="col" aria-sort="descending"><button type="button" data-sort="createdStamp">Created</button></th>
+                <th scope="col">Problem</th><th scope="col">Borough</th>
+                <th scope="col">Agency</th><th scope="col"><button type="button" data-sort="status">Status</button></th>
+                <th scope="col"><button type="button" data-sort="elapsed">Close time</button></th>
+              </tr></thead>
+              <tbody id="requests"></tbody>
+            </table>
+          </div>
+          <nav class="pager" aria-label="Request pages">
+            <button id="prev" type="button">Previous</button>
+            <button id="next" type="button">Next</button>
+          </nav>
+        </section>
+
+        <footer>
+          <span>Civic Pulse AI · Municipal Operations Intelligence</span>
+          <a href="DATA_SOURCE.md">Data source &amp; NYC Open Data attribution</a>
+        </footer>
+      </main>
+    </div>
+  </div>
 </body>
 </html>
