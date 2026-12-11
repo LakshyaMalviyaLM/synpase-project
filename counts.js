@@ -11,8 +11,19 @@ function clock(year, month, day, hours, minutes, seconds) {
 
 function timestamp(text) {
   if (!text) return null;
-  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/.exec(text);
-  if (iso) return clock(...iso.slice(1).map(part => Number(part || 0)));
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/i.exec(text);
+  if (iso) {
+    const base = clock(...iso.slice(1, 7).map(part => Number(part || 0)));
+    if (base === null || !iso[7]) return base;
+    if (iso[7].toUpperCase() === "Z") return base;
+    const tz = /^([+-])(\d{2}):?(\d{2})$/.exec(iso[7]);
+    if (!tz) return null;
+    const oh = Number(tz[2]);
+    const om = Number(tz[3]);
+    if (oh > 23 || om > 59) return null;
+    const offsetMs = (tz[1] === "+" ? 1 : -1) * (oh * 60 + om) * 60000;
+    return base - offsetMs;
+  }
 
   const parts = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AP]M))?)?$/i.exec(text);
   if (!parts) return null;
@@ -25,22 +36,83 @@ function timestamp(text) {
   return clock(Number(year), Number(month), Number(day), hours, Number(m || 0), Number(s || 0));
 }
 
+function isClosedStatus(row) {
+  return (row.status || "").trim().toLowerCase() === "closed";
+}
+
+function resolveCreatedStamp(row) {
+  return row.createdStamp !== undefined ? row.createdStamp : timestamp(row.created);
+}
+
+function resolveClosedStamp(row) {
+  return row.closedStamp !== undefined ? row.closedStamp : timestamp(row.closed);
+}
+
+function validElapsedTimes(rows) {
+  return rows
+    .filter(row => isClosedStatus(row) && Number.isFinite(row.elapsed) && row.elapsed >= 0)
+    .map(row => row.elapsed);
+}
+
+function median(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1
+    ? sorted[mid]
+    : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+export function snapshotTimestamp(rows) {
+  if (!Array.isArray(rows) || !rows.length) return null;
+  let max = null;
+  for (const row of rows) {
+    for (const stamp of [resolveCreatedStamp(row), resolveClosedStamp(row)]) {
+      if (Number.isFinite(stamp) && (max === null || stamp > max)) {
+        max = stamp;
+      }
+    }
+  }
+  return max;
+}
+
 export function prepare(rows) {
-  return rows.map(row => {
+  const parsed = rows.map(row => {
     const createdStamp = timestamp(row.created);
     const closedStamp = timestamp(row.closed);
-    const isClosed = (row.status || "").trim().toLowerCase() === "closed";
+    const closedText = (row.closed || "").trim();
+    const isClosed = isClosedStatus(row);
+    const isUnresolved = !isClosed;
+    const hasInvalidCreated = createdStamp === null;
+    const hasInvalidClosed = Boolean(closedText) && closedStamp === null;
+    const hasClosedWhileOpen = isUnresolved && Boolean(closedText);
+    const hasClosedBeforeCreated = isClosed && createdStamp !== null &&
+      closedStamp !== null && closedStamp < createdStamp;
     const elapsed = isClosed && createdStamp !== null && closedStamp !== null && closedStamp >= createdStamp
       ? (closedStamp - createdStamp) / hour
       : null;
     return {
       ...row,
-      borough: (row.borough || "").toUpperCase(),
+      borough: (row.borough || "").trim().toUpperCase(),
       createdStamp,
+      closedStamp,
       day: createdStamp === null ? "" : new Date(createdStamp).toISOString().slice(0, 10),
+      isUnresolved,
       elapsed,
+      hasInvalidCreated,
+      hasInvalidClosed,
+      hasClosedWhileOpen,
+      hasClosedBeforeCreated,
     };
   });
+
+  const asOf = snapshotTimestamp(parsed);
+  return parsed.map(row => ({
+    ...row,
+    ageHours: row.isUnresolved && row.createdStamp !== null && asOf !== null && asOf >= row.createdStamp
+      ? (asOf - row.createdStamp) / hour
+      : null,
+  }));
 }
 
 export function distinct(rows, field) {
@@ -66,10 +138,165 @@ export function byBorough(rows) {
 }
 
 export function meanElapsed(rows) {
-  const times = rows
-    .filter(row => (row.status || "").trim().toLowerCase() === "closed" &&
-      Number.isFinite(row.elapsed) && row.elapsed >= 0)
-    .map(row => row.elapsed);
+  const times = validElapsedTimes(rows);
   if (!times.length) return null;
   return times.reduce((sum, time) => sum + time, 0) / times.length;
+}
+
+export function medianElapsed(rows) {
+  return median(validElapsedTimes(rows));
+}
+
+export function byAgencyBacklog(rows) {
+  const unresolved = rows.filter(row => row.isUnresolved ?? !isClosedStatus(row));
+  const totalUnresolved = unresolved.length;
+  if (!totalUnresolved) return [];
+
+  const groups = new Map();
+  for (const row of unresolved) {
+    const agency = (row.agency || "").trim() || "UNSPECIFIED";
+    if (!groups.has(agency)) groups.set(agency, []);
+    groups.get(agency).push(row);
+  }
+
+  return [...groups.entries()].map(([agency, records]) => {
+    const problemCounts = new Map();
+    let oldestAgeHours = null;
+
+    for (const row of records) {
+      const problem = (row.problem || "").trim() || "Unspecified";
+      problemCounts.set(problem, (problemCounts.get(problem) || 0) + 1);
+      if (Number.isFinite(row.ageHours) && row.ageHours >= 0 &&
+          (oldestAgeHours === null || row.ageHours > oldestAgeHours)) {
+        oldestAgeHours = row.ageHours;
+      }
+    }
+
+    const [topProblem, topProblemCount] = [...problemCounts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+
+    const sortedRecords = [...records].sort((a, b) => {
+      const aAge = Number.isFinite(a.ageHours) ? a.ageHours : -1;
+      const bAge = Number.isFinite(b.ageHours) ? b.ageHours : -1;
+      if (bAge !== aAge) return bAge - aAge;
+      return String(a.id || "").localeCompare(String(b.id || ""));
+    });
+
+    return {
+      agency,
+      count: records.length,
+      backlogShare: (records.length / totalUnresolved) * 100,
+      oldestAgeHours,
+      topProblem,
+      topProblemCount,
+      records: sortedRecords,
+    };
+  }).sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    const aOld = a.oldestAgeHours ?? -1;
+    const bOld = b.oldestAgeHours ?? -1;
+    if (bOld !== aOld) return bOld - aOld;
+    return a.agency.localeCompare(b.agency);
+  });
+}
+
+export function boroughMetrics(rows) {
+  const groups = new Map();
+  for (const row of rows) {
+    const borough = (row.borough || "").trim().toUpperCase() || "UNSPECIFIED";
+    if (!groups.has(borough)) groups.set(borough, []);
+    groups.get(borough).push(row);
+  }
+
+  return [...groups.entries()].map(([borough, groupRows]) => {
+    const totalCount = groupRows.length;
+    const unresolvedCount = groupRows.filter(row => row.isUnresolved ?? !isClosedStatus(row)).length;
+    const validTimes = validElapsedTimes(groupRows);
+    const closedValidCount = validTimes.length;
+    return {
+      borough,
+      totalCount,
+      unresolvedCount,
+      unresolvedPct: totalCount ? (unresolvedCount / totalCount) * 100 : 0,
+      closedValidCount,
+      medianCloseHours: median(validTimes),
+      meanCloseHours: closedValidCount
+        ? validTimes.reduce((sum, time) => sum + time, 0) / closedValidCount
+        : null,
+    };
+  }).sort((a, b) => b.totalCount - a.totalCount || a.borough.localeCompare(b.borough));
+}
+
+export function sampleWindow(rows) {
+  const snapshotStamp = snapshotTimestamp(rows);
+  const byDay = new Map();
+  let unresolvedCount = 0;
+  let validClosedCount = 0;
+  let closedWithBlankDateCount = 0;
+  let closedWhileOpenCount = 0;
+  let closedBeforeCreatedCount = 0;
+  let invalidCreatedCount = 0;
+  let invalidClosedCount = 0;
+
+  for (const row of rows) {
+    const createdStamp = resolveCreatedStamp(row);
+    const closedStamp = resolveClosedStamp(row);
+    const closedText = (row.closed || "").trim();
+    const isClosed = isClosedStatus(row);
+
+    if (createdStamp === null) {
+      invalidCreatedCount++;
+    } else {
+      const day = row.day || new Date(createdStamp).toISOString().slice(0, 10);
+      const entry = byDay.get(day) || {day, count: 0, earliestStamp: createdStamp, latestStamp: createdStamp};
+      entry.count++;
+      if (createdStamp < entry.earliestStamp) entry.earliestStamp = createdStamp;
+      if (createdStamp > entry.latestStamp) entry.latestStamp = createdStamp;
+      byDay.set(day, entry);
+    }
+
+    if (Boolean(closedText) && closedStamp === null) invalidClosedCount++;
+
+    if (!isClosed) {
+      unresolvedCount++;
+      if (closedText) closedWhileOpenCount++;
+    } else {
+      if (!closedText) closedWithBlankDateCount++;
+      if (createdStamp !== null && closedStamp !== null && closedStamp < createdStamp) {
+        closedBeforeCreatedCount++;
+      }
+      const elapsed = row.elapsed !== undefined
+        ? row.elapsed
+        : (createdStamp !== null && closedStamp !== null && closedStamp >= createdStamp
+            ? (closedStamp - createdStamp) / hour
+            : null);
+      if (Number.isFinite(elapsed) && elapsed >= 0) {
+        validClosedCount++;
+      }
+    }
+  }
+
+  const days = [...byDay.values()]
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .map(entry => ({
+      ...entry,
+      earliestTime: new Date(entry.earliestStamp).toISOString().slice(11, 19),
+      latestTime: new Date(entry.latestStamp).toISOString().slice(11, 19),
+    }));
+
+  return {
+    totalRows: rows.length,
+    snapshotStamp,
+    days,
+    quality: {
+      totalRows: rows.length,
+      unresolvedCount,
+      validClosedCount,
+      closedWithBlankDateCount,
+      closedWhileOpenCount,
+      closedBeforeCreatedCount,
+      invalidCreatedCount,
+      invalidClosedCount,
+    },
+  };
 }

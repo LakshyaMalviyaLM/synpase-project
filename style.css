@@ -112,6 +112,14 @@ button:disabled {
   margin-block: .75rem 1rem;
   min-height: 1.3em;
 }
+#status[data-state="error"] {
+  color: #8c1d18;
+  background: #fdf2f2;
+  border: 1px solid #e5b8b6;
+  border-radius: .35rem;
+  padding: .5rem .75rem;
+  font-weight: 600;
+}
 .totals,
 .charts {
   display: grid;
@@ -140,7 +148,7 @@ button:disabled {
 svg {
   display: block;
   width: 100%;
-  overflow: visible;
+  overflow: hidden;
 }
 .guide {
   stroke: #dbe4e7;
@@ -218,6 +226,7 @@ footer a {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   #filters button {
+    grid-column: 1 / -1;
     justify-self: start;
   }
   .panel {
@@ -238,8 +247,8 @@ th button {
   background: transparent;
   color: inherit;
   font-weight: inherit;
-  min-height: 2rem;
-  padding: .15rem .3rem;
+  min-height: 2.65rem;
+  padding: .35rem .45rem;
   text-align: left;
 }
 th[aria-sort="ascending"] button::after,

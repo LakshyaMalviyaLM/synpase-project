@@ -4,6 +4,8 @@ function csvRecords(text) {
   let value = "";
   let inQuotes = false;
   let closedQuote = false;
+  let line = 1;
+  let recordStartLine = 1;
   const input = text.replace(/^\uFEFF/, "");
 
   function finishValue() {
@@ -14,14 +16,21 @@ function csvRecords(text) {
 
   function finishRecord() {
     finishValue();
-    if (record.some(field => field.trim())) records.push(record);
+    if (!(record.length === 1 && !record[0].trim())) {
+      records.push({fields: record, line: recordStartLine});
+    }
     record = [];
+    recordStartLine = line;
   }
 
   for (let index = 0; index < input.length; index++) {
     const char = input[index];
     if (inQuotes) {
-      if (char !== '"') {
+      if (char === "\n" || char === "\r") {
+        if (char === "\r" && input[index + 1] === "\n") index++;
+        line++;
+        value += "\n";
+      } else if (char !== '"') {
         value += char;
       } else if (input[index + 1] === '"') {
         value += '"';
@@ -36,6 +45,7 @@ function csvRecords(text) {
       finishValue();
     } else if (char === "\n" || char === "\r") {
       if (char === "\r" && input[index + 1] === "\n") index++;
+      line++;
       finishRecord();
     } else if (char === '"' && !value && !closedQuote) {
       inQuotes = true;
@@ -61,20 +71,25 @@ const columns = {
 };
 
 export function readRequests(text) {
-  const [header, ...records] = csvRecords(text);
-  if (!header) return [];
+  const [headerRecord, ...records] = csvRecords(text);
+  if (!headerRecord) return [];
+  const header = headerRecord.fields;
   const names = header.map(name => name.trim().toLowerCase());
   const index = Object.fromEntries(Object.entries(columns).map(([field, aliases]) => {
-    const position = names.findIndex(name => aliases.includes(name));
-    if (position === -1) throw new Error("Missing column: " + aliases[0]);
-    return [field, position];
+    const matches = [];
+    names.forEach((name, position) => {
+      if (aliases.includes(name)) matches.push(position);
+    });
+    if (!matches.length) throw new Error("Missing column: " + aliases[0]);
+    if (matches.length > 1) throw new Error("Duplicate column: " + aliases[0]);
+    return [field, matches[0]];
   }));
-  return records.map((fields, row) => {
-    if (fields.length !== header.length) {
-      throw new Error("Unexpected field count in record " + (row + 2) + ".");
+  return records.map(record => {
+    if (record.fields.length !== header.length) {
+      throw new Error("Unexpected field count on line " + record.line + ".");
     }
     return Object.fromEntries(Object.entries(index).map(([field, position]) => [
-      field, fields[position].trim(),
+      field, record.fields[position].trim(),
     ]));
   });
 }

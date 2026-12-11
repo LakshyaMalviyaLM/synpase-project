@@ -37,12 +37,13 @@ export function boroughChart(target, entries) {
     empty(target, "No boroughs in this view.");
     return;
   }
-  const available = 280;
   const rowHeight = 38;
   const left = 112;
   const top = 14;
   const bottom = top + rowHeight * entries.length;
   const max = Math.max(0, ...entries.map(([, count]) => count));
+  const rightReserve = Math.max(58, countLabel(max).length * 7.5 + 12);
+  const available = Math.max(120, 450 - left - rightReserve);
   const chart = svgNode("svg", {
     viewBox: "0 0 450 " + (bottom + 30),
     role: "img",
@@ -62,10 +63,11 @@ export function boroughChart(target, entries) {
     const y = top + index * rowHeight;
     const width = max > 0 ? available * Math.max(0, count) / max : 0;
     const label = name.toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase());
+    const displayLabel = label.length > 15 ? label.slice(0, 14) + "…" : label;
     const bar = svgNode("rect", {x: left, y, width, height: 20, rx: 2, class: "borough-bar"});
     bar.append(svgNode("title", {}, label + ": " + countLabel(count)));
     chart.append(
-      svgNode("text", {x: left - 10, y: y + 14, "text-anchor": "end", class: "axis"}, label),
+      svgNode("text", {x: left - 10, y: y + 14, "text-anchor": "end", class: "axis"}, displayLabel),
       bar,
       svgNode("text", {x: left + width + 6, y: y + 14, class: "axis"}, countLabel(count)),
     );
@@ -85,11 +87,21 @@ export function dayChart(target, entries) {
   const width = 386;
   const max = Math.max(0, ...shown.map(([, count]) => count));
   const step = width / shown.length;
+  const summaryPrefix = entries.length > 20
+    ? "Showing latest 20 of " + entries.length + " days: "
+    : "";
   const chart = svgNode("svg", {
     viewBox: "0 0 450 198",
     role: "img",
-    "aria-label": shown.map(([day, count]) => day + ": " + count).join(", "),
+    "aria-label": summaryPrefix + shown.map(([day, count]) => day + ": " + count).join(", "),
   });
+  if (entries.length > 20) {
+    chart.append(svgNode(
+      "text",
+      {x: left + width, y: 11, "text-anchor": "end", class: "axis"},
+      "Latest 20 of " + entries.length + " days",
+    ));
+  }
 
   for (const {ratio, value} of axisTicks(max, 3)) {
     const y = floor - (floor - top) * ratio;
